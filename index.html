@@ -91,6 +91,18 @@ nav button[aria-current=page]{background:var(--card);color:var(--accent);box-sha
 .shop:first-child{border-top:0}
 .shop .amt{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
 .shop.done{color:var(--muted)}
+.shoprow{display:flex;align-items:stretch;border-top:1px solid var(--line)}
+.shoprow .shop{border-top:0;flex:1;min-width:0}
+.card>.shoprow:first-child{border-top:0}
+.shopaddbtn{margin-top:12px}
+.shopedit{flex:none;padding:0 14px;color:var(--accent);font-size:14px;font-weight:600}
+.shop .amt.was{color:var(--part);font-weight:600}
+.shoprange{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:4px 0 2px}
+.shoprange .field{margin-bottom:6px}
+.shoprange select{min-width:118px}
+.chipbtn{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--accent);font-size:14px;font-weight:600;margin-bottom:6px}
+.shopgone{margin-top:12px;padding-top:4px}
+.shopgone .sub{padding:8px 16px 0;margin:0}
 .shop.done .tick i{background:var(--accent);border-color:var(--accent)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px)}
 .toast.on{opacity:1}

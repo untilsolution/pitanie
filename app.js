@@ -38,7 +38,7 @@ function save() {
 // mydays: days the user made himself. adds, removed, amt: his changes to any day (added products, removed ones, new portions).
 // hidden: plan days the user took off the tabs; their ticks stay and he can bring them back.
 // train: the user's own «тренировка / без тренировки» for a day; trainAdj: what that switch changed, to undo it.
-const state = Object.assign({ eaten: {}, shop: {}, day: 0, view: 'plan', swaps: {}, extras: {}, mydays: [], adds: {}, removed: {}, amt: {}, train: {}, trainAdj: {}, hidden: {} }, load());
+const state = Object.assign({ eaten: {}, shop: {}, day: 0, view: 'plan', swaps: {}, extras: {}, mydays: [], adds: {}, removed: {}, amt: {}, train: {}, trainAdj: {}, hidden: {}, shopRange: null, shopEdit: {} }, load());
 let open = null;
 
 // Cooked weights and dishes outlive any single plan, so they have their own key.
@@ -311,9 +311,11 @@ function summary(d) {
     <b>${whole(a)} <em>из ${whole(b)} г</em></b>
     <div class="bar${a - b >= 3 ? ' over' : ''}"><i style="width:${pct(a, b)}%;background:var(${color})"></i></div>
     <small class="mrest">${rest(a, b, ' г', 3)}</small></div>`;
-  const parts = [ch.removed && `убрано ${ch.removed}`, ch.amt && `порций изменено ${ch.amt}`, ch.swaps && `замен ${ch.swaps}`, ch.adds && `добавлено ${ch.adds}`, ch.train && 'другой тип дня'].filter(Boolean);
-  const diff = Math.round(now.k - plan.k);
-  const changed = ch.any ? `<div class="dchg"><p><b>День изменён:</b> ${parts.join(', ')}. В дне сейчас ${whole(now.k)} ккал, по плану ${whole(plan.k)}${Math.abs(diff) >= 10 ? ` (${diff > 0 ? '+' : '−'}${Math.abs(diff)})` : ''}.</p>
+  // Food outside the plan counts too: the day holds the plan's dishes as they stand now plus what was eaten on top.
+  const outside = extrasOf(d), outK = outside.reduce((s, x) => s + (x.k || 0), 0), dayK = now.k + outK;
+  const parts = [ch.removed && `убрано ${ch.removed}`, ch.amt && `порций изменено ${ch.amt}`, ch.swaps && `замен ${ch.swaps}`, ch.adds && `добавлено ${ch.adds}`, ch.train && 'другой тип дня', outside.length && `вне плана ${outside.length} (${whole(outK)} ккал)`].filter(Boolean);
+  const diff = Math.round(dayK - plan.k);
+  const changed = ch.any || outside.length ? `<div class="dchg"><p><b>День изменён:</b> ${parts.join(', ')}. В дне сейчас ${whole(dayK)} ккал${outside.length ? ' вместе с едой вне плана' : ''}, по плану ${whole(plan.k)}${Math.abs(diff) >= 10 ? ` (${diff > 0 ? '+' : '−'}${Math.abs(diff)})` : ''}.</p>
     ${viewer ? '' : '<button type="button" class="btn ghost small" data-act="resetday">Вернуть день к плану</button>'}</div>` : '';
   return `<section class="card sum" aria-label="Итог дня">
     <div class="kcal"><b>${whole(t.k)} <em>из ${whole(plan.k)} ккал</em></b>${rest(t.k, plan.k, '', 30)}</div>
@@ -931,6 +933,17 @@ function renderSheet() {
       <button type="button" class="btn small" data-act="createday" style="margin-top:14px">Создать день</button>`);
     return;
   }
+  if (sheet.mode === 'shopedit') {
+    const { rows } = shoppingList(), r = sheet.own !== undefined ? rows.find(x => x.own === sheet.own) : rows.find(x => x.name === sheet.name && x.own === undefined);
+    const isNew = !r;
+    s.innerHTML = sheetFrame(isNew ? 'Добавить в покупки' : r.name, `${isNew || r.own !== undefined ? `<label class="field col"><span>Что купить</span><input type="text" id="shopName" value="${esc(r ? r.name : '')}" data-act="calcinput" aria-label="Что купить"></label>` : ''}
+      <label class="field col"><span>Сколько</span><input type="text" id="shopAmt" value="${esc(r ? r.text : '')}" data-act="calcinput" placeholder="например, 1 кг или 2 пачки" aria-label="Сколько купить"></label>
+      ${r && r.edited ? `<p class="sub">По плану: ${esc(r.fmt(r.g))}</p>` : ''}
+      <button type="button" class="btn small" data-act="shopsave">Сохранить</button>
+      ${r && r.edited ? '<button type="button" class="btn ghost small" data-act="shopplan">Как в плане</button>' : ''}
+      ${r ? `<button type="button" class="btn ghost small" data-act="shopdel">${r.own !== undefined ? 'Удалить' : 'Убрать из списка'}</button>` : ''}`);
+    return;
+  }
   if (sheet.mode === 'editextra') {
     const x = extrasOf(state.day)[sheet.i], src = srcOf(x);
     s.innerHTML = sheetFrame('Изменить', `<label class="field col"><span>Название</span><input type="text" id="cName" value="${esc(x.n)}" data-act="calcinput" aria-label="Название"></label>
@@ -1042,30 +1055,62 @@ function openPhoto(v) {
   lockPage();
 }
 
+// The days to shop for. By default the plan's new days (shopFrom); the user may pick any range «с … по …».
+function shopDays() {
+  const all = dayIds(), r = state.shopRange;
+  if (r && all.includes(r.from) && all.includes(r.to)) {
+    const a = all.indexOf(r.from), b = all.indexOf(r.to);
+    return all.slice(Math.min(a, b), Math.max(a, b) + 1);
+  }
+  return all.filter(d => d >= (PLAN.shopFrom || 0));
+}
+// Ticks and edits belong to a range: another range starts with a clean list, the old one keeps its own.
+function shopScope() {
+  const days = shopDays(), r = state.shopRange;
+  if (r && days.length) return `${days[0]}-${days[days.length - 1]}`;
+  return PLAN.shopFrom ? String(PLAN.shopFrom) : '';
+}
+const shopEdits = () => (state.shopEdit[shopScope() || 'base'] = state.shopEdit[shopScope() || 'base'] || { items: {}, added: [] });
+
 function shoppingList() {
-  const sums = new Map();
-  // shopFrom: when days are added to a running plan, shop only for the new days, with their own ticks.
-  const from = PLAN.shopFrom || 0;
-  dayIds().filter(d => d >= from).forEach(d => dayItems(d).forEach(({ it }) => {
+  const sums = new Map(), scope = shopScope(), key = name => (scope ? `${scope}:${name}` : name);
+  shopDays().forEach(d => dayItems(d).forEach(({ it }) => {
     const rule = SHOP.find(r => r.re.test(it.n));
     if (!rule) return;
     const name = rule.name || it.n;
-    const row = sums.get(name) || { name, key: from ? `${from}:${name}` : name, g: 0, fmt: rule.fmt };
+    const row = sums.get(name) || { name, key: key(name), g: 0, fmt: rule.fmt };
     row.g += it.a;
     sums.set(name, row);
   }));
-  return [...sums.values()];
+  const ed = (state.shopEdit || {})[scope || 'base'] || { items: {}, added: [] }, rows = [], gone = [];
+  for (const r of sums.values()) {
+    const e = ed.items[r.name] || {};
+    if (e.hide) { gone.push(r.name); continue; }
+    rows.push({ ...r, text: e.amt || r.fmt(r.g), edited: !!e.amt });
+  }
+  (ed.added || []).forEach((x, i) => rows.push({ name: x.name, key: key(`+${x.name}`), text: x.amt || '', own: i }));
+  return { rows, gone };
 }
 
 function renderShop() {
-  const rows = shoppingList().map(r => {
+  const viewer = window.Sync && Sync.viewer, { rows, gone } = shoppingList();
+  const list = rows.map(r => {
     const done = !!state.shop[r.key];
-    return `<button type="button" class="shop ${done ? 'done' : ''}" data-act="shop" data-name="${esc(r.key)}" aria-pressed="${done}">
-      <span class="tick"><i>${done ? '✓' : ''}</i></span><span>${esc(r.name)}</span><span class="amt">${r.fmt(r.g)}</span></button>`;
+    return `<div class="shoprow"><button type="button" class="shop ${done ? 'done' : ''}" data-act="shop" data-name="${esc(r.key)}" aria-pressed="${done}">
+      <span class="tick"><i>${done ? '✓' : ''}</i></span><span>${esc(r.name)}</span><span class="amt${r.edited ? ' was' : ''}">${esc(r.text)}</span></button>
+      ${viewer ? '' : `<button type="button" class="shopedit" data-act="shopedit" data-name="${esc(r.name)}" ${r.own !== undefined ? `data-own="${r.own}"` : ''} aria-label="Изменить: ${esc(r.name)}">Изменить</button>`}</div>`;
   }).join('');
-  const days = dayIds().filter(d => d >= (PLAN.shopFrom || 0)).map(dayAt), span = days.length > 1 ? `${days[0].tab}–${days[days.length - 1].tab}` : days[0].tab;
-  $('main').innerHTML = `${window.Sync ? Sync.bar() : ''}<h1>Покупки</h1><p class="sub">На дни ${esc(span)}. Орехи и мюсли не считаем.</p>
-    <section class="card">${rows}</section>`;
+  const days = shopDays(), all = dayIds();
+  const span = !days.length ? '' : days.length > 1 ? `${dayAt(days[0]).tab}–${dayAt(days[days.length - 1]).tab}` : dayAt(days[0]).tab;
+  const pick = (id, sel) => `<select id="${id}" data-act="shoprange" aria-label="${id === 'shopFrom' ? 'Покупки с дня' : 'Покупки по день'}">${all.map(d => `<option value="${d}" ${d === sel ? 'selected' : ''}>${esc(dayAt(d).tab)}</option>`).join('')}</select>`;
+  const range = viewer || !days.length ? `<p class="sub">На дни ${esc(span)}. Орехи и мюсли не считаем.</p>`
+    : `<div class="shoprange"><label class="field"><span>С</span>${pick('shopFrom', days[0])}</label><label class="field"><span>по</span>${pick('shopTo', days[days.length - 1])}</label>
+      ${state.shopRange ? '<button type="button" class="chipbtn" data-act="shopreset">Новые дни плана</button>' : ''}</div>
+      <p class="sub">Орехи и мюсли не считаем. «Изменить» у продукта: другое количество или убрать из списка.</p>`;
+  $('main').innerHTML = `${window.Sync ? Sync.bar() : ''}<h1>Покупки</h1>${range}
+    <section class="card">${list || '<p class="sub" style="padding:12px 16px">На эти дни покупать нечего.</p>'}</section>
+    ${!viewer && gone.length ? `<section class="card shopgone"><p class="sub">Убрано из списка</p>${gone.map(n => `<div class="gone"><span><s>${esc(n)}</s></span><button type="button" data-act="shopback" data-name="${esc(n)}">Вернуть</button></div>`).join('')}</section>` : ''}
+    ${viewer ? '' : '<button type="button" class="btn ghost small shopaddbtn" data-act="shopadd">+ Добавить в список</button>'}`;
 }
 
 // Cookware groups, and which dishes count as a side.
@@ -1497,6 +1542,37 @@ document.addEventListener('click', e => {
     setEaten(id, eatenOf(id, it) + (act === 'plus' ? s : -s));
   } else if (act === 'set') {
     setEaten(id, el.dataset.val);
+  } else if (act === 'shopedit') {
+    sheet = { mode: 'shopedit', name: el.dataset.name, own: el.dataset.own !== undefined ? +el.dataset.own : undefined };
+    renderSheet();
+  } else if (act === 'shopadd') {
+    sheet = { mode: 'shopedit', name: null, own: undefined, add: true };
+    renderSheet();
+  } else if (act === 'shopsave' || act === 'shopdel' || act === 'shopplan') {
+    const ed = shopEdits(), amt = $('shopAmt') ? $('shopAmt').value.trim() : '', nm = $('shopName') ? $('shopName').value.trim() : '';
+    if (sheet.add) {
+      if (act === 'shopsave') { if (!nm) { toast('Впиши, что купить'); return; } ed.added.push({ name: nm, amt }); }
+    } else if (sheet.own !== undefined) {
+      if (act === 'shopdel') ed.added.splice(sheet.own, 1);
+      else { if (!nm) { toast('Впиши, что купить'); return; } ed.added[sheet.own] = { name: nm, amt }; }
+    } else {
+      const it = ed.items[sheet.name] = ed.items[sheet.name] || {};
+      if (act === 'shopdel') it.hide = true;
+      else if (act === 'shopplan') delete it.amt;
+      else if (amt) it.amt = amt; else delete it.amt;
+      if (!it.hide && !it.amt) delete ed.items[sheet.name];
+    }
+    save();
+    closeSheet();
+    render();
+  } else if (act === 'shopback') {
+    delete shopEdits().items[el.dataset.name];
+    save();
+    render();
+  } else if (act === 'shopreset') {
+    state.shopRange = null;
+    save();
+    render();
   } else if (act === 'shop') {
     const n = el.dataset.name;
     const bought = !state.shop[n];
@@ -1593,6 +1669,13 @@ document.addEventListener('change', e => {
     render();
     return;
   }
+  if (act === 'shoprange') {
+    if (window.Sync && Sync.viewer) { render(); return; }
+    state.shopRange = { from: +$('shopFrom').value, to: +$('shopTo').value };
+    save();
+    render();
+    return;
+  }
   if (act === 'input') { setEaten(t.dataset.id, t.value); render(); }
   if (act === 'amt') setPortion(t.dataset.id, Number(t.value));
   if (act === 'vphoto' && t.files[0]) {
@@ -1663,6 +1746,21 @@ if (fixNames()) { save(); saveShared(); }
   Object.values(state.adds || {}).forEach(fix);
   try { localStorage.setItem(FLAG, '1'); } catch (e) { /* runs again next time, nothing left to fix */ }
   if (changed) { save(); saveShared(); rebuildProducts(); }
+})();
+
+// One-off, 30 Nov 2026: the user asked to take 26, 27 and 28 November out of the days. Plan days are hidden as with
+// «Удалить этот день» (their marks stay), the user's own day for the 26th is deleted. BodyLab already holds what it needs.
+(function hideLateNovember() {
+  const FLAG = 'pitanie:hide-2026-11-26-28';
+  try { if (localStorage.getItem(FLAG)) return; } catch (e) { return; }
+  const hit = t => /(^|\s)(26|27|28) ноября/.test(t || '');
+  let changed = false;
+  const keep = state.day;
+  PLAN.days.forEach((x, d) => { if (hit(x.title) && !state.hidden[d]) { state.hidden[d] = true; changed = true; } });
+  (state.mydays || []).forEach((x, j) => { if (x && hit(x.title)) { deleteDay(MY + j); changed = true; } });
+  state.day = keep;
+  try { localStorage.setItem(FLAG, '1'); } catch (e) { /* runs again next time, nothing left to do */ }
+  if (changed) save();
 })();
 
 if (!dayIds().includes(state.day)) {
