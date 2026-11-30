@@ -53,7 +53,7 @@ function saveShared() {
   try { localStorage.setItem(SHARED, JSON.stringify(shared)); } catch (e) { /* the page still works for this visit */ }
   if (window.Sync) Sync.changed();
 }
-const COOK = /^(Пюре|Макароны|Рис|Гречка|Наггетсы|Рулетики|Фарш|Куриная грудка|Бёдра|Филе|Говядина|Курица|Индейка|Свинина|Рыба|Котлеты|Лазанья|Картофель жареный|Голень)/;
+const COOK = /^(Морской окунь|Пюре|Макароны|Рис|Гречка|Наггетсы|Рулетики|Фарш|Куриная грудка|Бёдра|Филе|Говядина|Курица|Индейка|Свинина|Рыба|Котлеты|Лазанья|Картофель жареный|Голень)/;
 // One-off food from outside is not cooked at home, so it never gets a weights card by itself.
 const NOT_COOKED = /«Вкусно и точка»|вялен|сушён|слабосол|копчён/i;
 const DRY = /^(Макароны|Рис|Гречка|Крупа|Овсян)/;
@@ -96,7 +96,7 @@ const COOK_KEEP = ['Макароны', 'Гречка', 'Индейка духо�
 const RENAMED = {
   'Рис (сухой)': 'Рис', 'Рис шлифованный круглозёрный (сухой)': 'Рис', 'Рис шлифованный круглозерный (сухой)': 'Рис',
   'Макароны (сухие)': 'Макароны', 'Макароны / спагетти из твёрдых сортов (сухие)': 'Макароны',
-  'Гречка ядрица (сухая)': 'Гречка', 'Хлопья овсяные быстрые (сухие)': 'Хлопья овсяные', 'Фарш говяжий постный': 'Фарш говяжий',
+  'Гречка ядрица (сухая)': 'Гречка', 'Хлопья овсяные быстрые (сухие)': 'Хлопья овсяные', 'Фарш говяжий постный': 'Фарш говяжий', 'Рыба красная слабосолёная': 'Форель радужная слабосолёная',
 };
 const newName = n => {
   if (typeof n !== 'string') return n;
@@ -1637,7 +1637,7 @@ if (fixNames()) { save(); saveShared(); }
 
 // Cooked weight the user named for a new dish (g of cooked from 100 g raw), set once; after that the weights tab is his.
 (function seedYield() {
-  const SEED = { 'Голень куриная без кожи и кости': 65 }, KEY = 'pitanie:yseed';
+  const SEED = { 'Голень куриная без кожи и кости': 65, 'Морской окунь жареный': 82 }, KEY = 'pitanie:yseed';
   let done = [];
   try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return; }
   const todo = Object.keys(SEED).filter(n => !done.includes(n));
