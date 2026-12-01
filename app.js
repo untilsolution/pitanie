@@ -1255,7 +1255,8 @@ function dayText(d) {
 const VIEWER_OK = new Set(['day', 'sync', 'closesheet', 'savekey', 'pickv', 'vfilter', 'viewphoto', 'closephoto']);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
-  if (!el || ['input', 'amt', 'slider', 'cookedinput', 'yield', 'rawsave', 'calcinput', 'sheetsearch', 'xamount', 'vphoto'].includes(el.dataset.act)) return;
+  // Fields that answer on «change» or «input», not on a tap. A tap on a select must not redraw the page, or the iPhone picker closes at once.
+  if (!el || el.tagName === 'SELECT' || ['input', 'amt', 'slider', 'cookedinput', 'yield', 'rawsave', 'calcinput', 'sheetsearch', 'xamount', 'vphoto', 'shoprange'].includes(el.dataset.act)) return;
   const { act, id } = el.dataset;
   if (act === 'viewphoto') { openPhoto(shared.vessels[+el.dataset.i]); return; }
   if (act === 'closephoto') { document.querySelectorAll('.photoview').forEach(b => b.remove()); if (!sheet) unlockPage(); return; }
