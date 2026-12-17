@@ -681,7 +681,7 @@ function buildDay(train, side, meat, dt) {
   const find = re => PRODUCTS.find(p => !p.ref && !p.mine && re.test(label(p)));
   const item = (re, a) => { const p = find(re); return p ? portionOf(p, a) : null; };
   const turn = (list, k = 0) => list[(dt.getDate() + k) % list.length];
-  let cereal = turn([[/^Подушечки/, 80, 300], [/^Хлопья кукурузные/, 80, 300], [/^Шарики шоколадные/, 80, 300], [/^Мюсли банан/, 80, 200]]);
+  let cereal = turn([[/^Подушечки/, 80, 300], [/^Хлопья кукурузные/, 80, 300], [/^Шарики шоколадные/, 80, 300], [/^Мюсли банан/, 80, 200], [/^Мюсли запечённые/, 80, 200]]);
   const fruit = turn([/^Банан/, /^Киви/, /^Апельсин/, /^Яблоко/], 1), nut = turn([/^Фундук/, /^Грецкий/, /^Миндаль/], 1);
   // A rest day already has chocolate in the shake meal, so dinner gets something else.
   let treat = turn(train ? [[/^Чокопай/, 30], [/^Шоколад молочный пористый/, 25], [/^Мармелад/, 40]] : [[/^Чокопай/, 30], [/^Мармелад/, 40]], 2);
