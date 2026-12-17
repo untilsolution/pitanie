@@ -53,7 +53,7 @@ function saveShared() {
   try { localStorage.setItem(SHARED, JSON.stringify(shared)); } catch (e) { /* the page still works for this visit */ }
   if (window.Sync) Sync.changed();
 }
-const COOK = /^(Морской окунь|Пюре|Макароны|Рис|Гречка|Наггетсы|Рулетики|Фарш|Куриная грудка|Бёдра|Филе|Говядина|Курица|Индейка|Свинина|Рыба|Котлеты|Лазанья|Картофель жареный|Голень)/;
+const COOK = /^(Печень и сердечки|Морской окунь|Пюре|Макароны|Рис|Гречка|Наггетсы|Рулетики|Фарш|Куриная грудка|Бёдра|Филе|Говядина|Курица|Индейка|Свинина|Рыба|Котлеты|Лазанья|Картофель жареный|Голень)/;
 // One-off food from outside is not cooked at home, so it never gets a weights card by itself.
 const NOT_COOKED = /«Вкусно и точка»|вялен|сушён|слабосол|копчён/i;
 const DRY = /^(Макароны|Рис|Гречка|Крупа|Овсян)/;
@@ -348,7 +348,7 @@ function itemHtml(d, m, i, it) {
   const edit = open === id ? `<div class="edit">
       <div class="step">
         <button type="button" data-act="minus" data-id="${id}" data-step="${step}" aria-label="Меньше">−</button>
-        <input type="number" inputmode="numeric" min="0" max="${it.a}" step="${step}" value="${got}" data-act="input" data-id="${id}" aria-label="Съедено, ${it.u}">
+        <input type="number" inputmode="numeric" min="0" step="${step}" value="${got}" data-act="input" data-id="${id}" aria-label="Съедено, ${it.u}">
         <button type="button" data-act="plus" data-id="${id}" data-step="${step}" aria-label="Больше">+</button>
         <span>из ${it.a} ${it.u}</span>
       </div>${readyEdit}
@@ -681,11 +681,13 @@ function buildDay(train, side, meat, dt) {
   const find = re => PRODUCTS.find(p => !p.ref && !p.mine && re.test(label(p)));
   const item = (re, a) => { const p = find(re); return p ? portionOf(p, a) : null; };
   const turn = (list, k = 0) => list[(dt.getDate() + k) % list.length];
-  const cereal = turn([[/^Подушечки/, 80, 300], [/^Хлопья кукурузные/, 80, 300], [/^Шарики шоколадные/, 80, 300], [/^Мюсли банан/, 80, 200]]);
+  let cereal = turn([[/^Подушечки/, 80, 300], [/^Хлопья кукурузные/, 80, 300], [/^Шарики шоколадные/, 80, 300], [/^Мюсли банан/, 80, 200]]);
   const fruit = turn([/^Банан/, /^Киви/, /^Апельсин/, /^Яблоко/], 1), nut = turn([/^Фундук/, /^Грецкий/, /^Миндаль/], 1);
   // A rest day already has chocolate in the shake meal, so dinner gets something else.
   let treat = turn(train ? [[/^Чокопай/, 30], [/^Шоколад молочный пористый/, 25], [/^Мармелад/, 40]] : [[/^Чокопай/, 30], [/^Мармелад/, 40]], 2);
-  let whey = 0, noNuts = false;
+  // One drink a day at most (user, 2026-12-17): training day — gainer, rest day — whey. Missing protein comes from a ham sandwich, not a second shake.
+  let whey = 0, noNuts = false, sandwich = false, lean = false;
+  const ham = find(/^Ветчина из индейки/) ? /^Ветчина из индейки/ : /^Ветчина/;
   const sauce = /^Наггетсы/.test(meat.n) ? item(/^Соус сырный, Heinz/, 25) : /^Куриная грудка/.test(meat.n) ? item(/^Соус терияки/, 30) : null;
   const unit = 5, perG = side.k / side.base;
   let sideA = DRY.test(side.n) ? 90 : Math.round(315 / perG / unit) * unit;
@@ -693,28 +695,39 @@ function buildDay(train, side, meat, dt) {
   const main = extra => [portionOf(side, sideA), portionOf(meat, meatA), sauce, item(/^Псиллиум/, 5), item(/^Отруби/, 5), ...extra].filter(Boolean);
   const build = () => [
     { name: 'Завтрак', items: [item(cereal[0], cereal[1]), item(/^Молоко 2,5/, cereal[2]), item(/^Кофе с молоком/, 400), item(/^Сахар/, 15)].filter(Boolean) },
-    { name: 'Второй завтрак', items: [item(/^Творожная запеканка/, 1), item(/^Сгущёнка цельная/, 20), item(fruit, 150)].filter(Boolean) },
+    { name: 'Второй завтрак', items: [item(/^Творожная запеканка/, 1), item(/^Сгущёнка цельная/, 30), item(fruit, 150), ...(sandwich ? [item(/^Хлеб молочный/, 50), item(ham, 50)] : [])].filter(Boolean) },
     { name: 'Обед', items: main(train ? [] : [item(/^Мармелад/, 20)]) },
     train
-      ? { name: 'Перед тренировкой', items: [item(/^Гейнер/, 50), whey ? item(/^Протеин сывороточный/, whey) : null, item(/^Молоко 2,5/, 300), item(/^Банан/, 150), item(/^Мармелад/, 40)].filter(Boolean) }
-      : { name: 'Полдник', items: [item(/^Протеин сывороточный/, 30 + whey), item(/^Молоко 2,5/, 300), item(/^Шоколад молочный пористый/, 25), noNuts ? null : item(nut, 20)].filter(Boolean) },
+      ? { name: 'Перед тренировкой', items: [item(/^Гейнер/, 50), item(/^Молоко 2,5/, 300), item(/^Банан/, 150), item(/^Мармелад/, 40)].filter(Boolean) }
+      : { name: 'Полдник', items: [item(/^Протеин сывороточный/, 30 + whey), item(/^Молоко 2,5/, 300), lean ? item(/^Мармелад/, 30) : item(/^Шоколад молочный пористый/, 25), noNuts ? null : item(nut, 20)].filter(Boolean) },
     { name: train ? 'Ужин после тренировки' : 'Ужин', items: main([item(treat[0], treat[1])]) },
   ];
-  // Fit about 3050 kcal by the side portions, the way plans are made by hand.
+  // Fit about 3200 kcal (3150–3250) by the side portions, the way plans are made by hand.
   let meals = build();
   const sum = key => meals.reduce((a, m) => a + m.items.reduce((b, it) => b + (it[key] || 0), 0), 0), total = () => sum('k');
-  // Fatty meat (фарш, говядина) goes in smaller portions, to stay under 110 g of fat a day.
-  if (sum('f') > 110 && fatShare(meat) > 0.4) { meatA = 150; meals = build(); }
+  // Fatty meat (фарш, говядина) goes in smaller portions: fat 90–100 g a day, 110 only now and then.
+  if (sum('f') > 105 && fatShare(meat) > 0.4) { meatA = 150; meals = build(); }
   // Still too fatty: marmalade instead of chocolate at dinner, no nuts in the shake meal.
-  if (sum('f') > 110) { if (/Шоколад/.test(treat[0].source)) treat = [/^Мармелад/, 40]; noNuts = true; meals = build(); }
+  if (sum('f') > 105) { if (/Шоколад/.test(treat[0].source)) treat = [/^Мармелад/, 40]; noNuts = true; meals = build(); }
   // Protein at least 1.6 g per kg: whey in the shake meal makes up the rest.
   const need = 1.6 * (lastWeight() || 99);
-  if (sum('p') < need) { whey = Math.min(train ? 40 : 10, Math.max(15, Math.ceil((need - sum('p')) / 0.69 / 5) * 5)); meals = build(); }
-  for (let i = 0; i < 12 && total() > 3150 && sideA > 50; i++) { sideA -= unit * (DRY.test(side.n) ? 1 : 4); meals = build(); }
-  // A light day gets a treat at lunch and a bigger fruit, as plans are topped up by hand.
-  const topUps = [[2, /^Чокопай/, 30], [1, fruit, 50], [3, /^Мармелад/, 20]];
+  if (sum('p') < need) {
+    if (train) sandwich = true; else whey = Math.min(10, Math.max(5, Math.ceil((need - sum('p')) / 0.69 / 5) * 5));
+    meals = build();
+  }
+  // A light day gets a ham sandwich first, unless the day is already fatty.
+  if (total() < 3100 && !sandwich && sum('f') <= 90) { sandwich = true; meals = build(); }
+  // A fatty day: the sandwich goes unless protein needs it, then the side shrinks.
+  if (sum('f') > 105 && sandwich && sum('p') - 12 >= need) { sandwich = false; meals = build(); }
+  // Still fatty (beef mince): marmalade instead of chocolate in the shake meal too.
+  if (sum('f') > 105) { lean = true; meals = build(); }
+  // And the leanest cereal for breakfast: corn flakes.
+  if (sum('f') > 105 && !/^\^Хлопья кукурузные/.test(cereal[0].source)) { cereal = [/^Хлопья кукурузные/, 80, 300]; meals = build(); }
+  for (let i = 0; i < 12 && total() > 3250 && sideA > 50; i++) { sideA -= unit * (DRY.test(side.n) ? 1 : 4); meals = build(); }
+  // Still light: a treat at lunch, a bigger fruit, more marmalade, as plans are topped up by hand.
+  const topUps = [[2, /^Чокопай/, 30], [1, fruit, 50], [3, /^Мармелад/, 20], [4, /^Мармелад/, 20]];
   for (const [m, re, a] of topUps) {
-    if (total() >= 2960) break;
+    if (total() >= 3150) break;
     const have = meals[m].items.findIndex(it => re.test(it.n));
     if (have >= 0) { const it = meals[m].items[have]; meals[m].items[have] = scaled(it, it.a + a); delete meals[m].items[have].was; } else { const x = item(re, a); if (x) meals[m].items.push(x); }
   }
@@ -1216,10 +1229,13 @@ function findItem(id) {
   const [, d, m, i] = id.match(/d(\d+)m(\d+)i(\d+)/);
   return itemAt(+d, +m, +i);
 }
-function setEaten(id, value) {
+// grow: a typed amount above the portion makes it the new portion, and the day is recounted (user, 2026-12-17).
+function setEaten(id, value, grow) {
   const it = findItem(id);
   const n = Number(value) || 0;
-  const v = Math.max(0, Math.min(it.a, pieces(it.u) ? Math.round(n * 2) / 2 : Math.round(n)));
+  const r = Math.max(0, pieces(it.u) ? Math.round(n * 2) / 2 : Math.round(n));
+  if (grow && r > it.a) { state.eaten[id] = r; setPortion(id, r); return; }
+  const v = Math.min(it.a, r);
   if (v) state.eaten[id] = v; else delete state.eaten[id];
   save();
 }
@@ -1677,7 +1693,7 @@ document.addEventListener('change', e => {
     render();
     return;
   }
-  if (act === 'input') { setEaten(t.dataset.id, t.value); render(); }
+  if (act === 'input') { setEaten(t.dataset.id, t.value, true); render(); }
   if (act === 'amt') setPortion(t.dataset.id, Number(t.value));
   if (act === 'vphoto' && t.files[0]) {
     photoCopies(t.files[0]).then(copies => {
@@ -1688,7 +1704,7 @@ document.addEventListener('change', e => {
   }
   if (act === 'cookedinput') {
     const it = findItem(t.dataset.id);
-    setEaten(t.dataset.id, Number(t.value) * 100 / shared.yield[it.n]);
+    setEaten(t.dataset.id, Number(t.value) * 100 / shared.yield[it.n], true);
     render();
   }
   if (act === 'rawsave' && t.isConnected) saveRaw(t);
@@ -1719,9 +1735,27 @@ if (fixNames()) { save(); saveShared(); }
   saveShared();
 })();
 
+// 17 Dec 2026: the baked turkey ran out, dinner is chicken liver and hearts instead (user asked). Done once, only if dinner is untouched.
+(function liverForDinner() {
+  const KEY = 'pitanie:liver-2026-12-17';
+  try { if (localStorage.getItem(KEY)) return; } catch (e) { return; }
+  const j = (state.mydays || []).findIndex(day => day && day.title.startsWith('Четверг 17 декабря'));
+  const p = (window.PRODUCTS || []).find(x => x.n === 'Печень и сердечки куриные');
+  if (j < 0 || !p) return;
+  const d = MY + j, m = dayAt(d).meals.findIndex(meal => /^Ужин/.test(meal.name));
+  const i = m < 0 ? -1 : dayAt(d).meals[m].items.findIndex(it => /^Индейка духовая/.test(it.n));
+  try { localStorage.setItem(KEY, '1'); } catch (e) { return; }
+  if (i < 0) return;
+  const id = idOf(d, m, i);
+  if (state.swaps[id] || state.eaten[id]) return;
+  state.swaps[id] = portionOf(p, 250);
+  delete state.amt[id];
+  save();
+})();
+
 // Cooked weight the user named for a new dish (g of cooked from 100 g raw), set once; after that the weights tab is his.
 (function seedYield() {
-  const SEED = { 'Голень куриная без кожи и кости': 65, 'Морской окунь жареный': 82 }, KEY = 'pitanie:yseed';
+  const SEED = { 'Голень куриная без кожи и кости': 65, 'Морской окунь жареный': 82, 'Печень и сердечки куриные': 63 }, KEY = 'pitanie:yseed';
   let done = [];
   try { done = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return; }
   const todo = Object.keys(SEED).filter(n => !done.includes(n));
