@@ -1753,6 +1753,37 @@ if (fixNames()) { save(); saveShared(); }
   save();
 })();
 
+// 18–19 Dec 2026, as the user told it: on the 18th three homemade beef burgers, 0.5 l Балтика 0 and 80 g dried синец on top of the ticks;
+// on the 19th semolina porridge with pancakes, then rice with liver. Added once; a day already holding them is left alone.
+(function eatenDec18to19() {
+  const KEY = 'pitanie:eaten-2026-12-18-19';
+  try { if (localStorage.getItem(KEY)) return; } catch (e) { return; }
+  const P = n => (window.PRODUCTS || []).find(x => x.n === n);
+  const names = ['Бургер домашний', 'Пиво безалкогольное Балтика 0', 'Синец вяленый', 'Каша манная на молоке', 'Блин тонкий классический', 'Сгущёнка цельная 8,5%', 'Рис', 'Печень и сердечки куриные', 'Кофе с молоком (латте, капучино), Spar', 'Сахар'];
+  if (names.some(n => !P(n))) return;
+  const por = (n, a) => portionOf(P(n), a);
+  const at = t => (state.mydays || []).findIndex(day => day && day.title.startsWith(t));
+  const fri = at('Пятница 18 декабря');
+  if (fri >= 0) {
+    const list = state.extras[MY + fri] = state.extras[MY + fri] || [];
+    if (!list.some(x => /^Синец/.test(x.n))) list.push(por('Бургер домашний', 3), por('Пиво безалкогольное Балтика 0', 500), por('Синец вяленый', 80));
+  }
+  const breakfast = [por('Каша манная на молоке', 400), por('Блин тонкий классический', 2), por('Сгущёнка цельная 8,5%', 15), por('Кофе с молоком (латте, капучино), Spar', 400), por('Сахар', 15)];
+  const lunch = [por('Рис', 75), por('Печень и сердечки куриные', 110), por('Блин тонкий классический', 1), por('Сгущёнка цельная 8,5%', 10)];
+  const sat = at('Суббота 19 декабря');
+  if (sat >= 0) {
+    const list = state.extras[MY + sat] = state.extras[MY + sat] || [];
+    const has = [...list, ...state.mydays[sat].meals.flatMap(meal => meal.items)].some(x => /^Каша манная/.test(x.n));
+    if (!has) list.push(...breakfast, ...lunch);
+  } else {
+    state.mydays.push({ tab: 'Сб 19', title: 'Суббота 19 декабря, без тренировки', note: 'Записан по твоим словам: манная каша с блинами, рис с печенью', meals: [{ name: 'Завтрак', items: breakfast }, { name: 'Обед', items: lunch }, { name: 'Вечер', items: [] }] });
+    const d = MY + state.mydays.length - 1;
+    [breakfast, lunch].forEach((list, m) => list.forEach((it, i) => { state.eaten[idOf(d, m, i)] = it.a; }));
+  }
+  try { localStorage.setItem(KEY, '1'); } catch (e) { /* the day check above keeps a second run from doubling */ }
+  save();
+})();
+
 // Cooked weight the user named for a new dish (g of cooked from 100 g raw), set once; after that the weights tab is his.
 (function seedYield() {
   const SEED = { 'Голень куриная без кожи и кости': 65, 'Морской окунь жареный': 82, 'Печень и сердечки куриные': 63 }, KEY = 'pitanie:yseed';
