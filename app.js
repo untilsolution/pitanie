@@ -38,7 +38,7 @@ function save() {
 // mydays: days the user made himself. adds, removed, amt: his changes to any day (added products, removed ones, new portions).
 // hidden: plan days the user took off the tabs; their ticks stay and he can bring them back.
 // train: the user's own «тренировка / без тренировки» for a day; trainAdj: what that switch changed, to undo it.
-const state = Object.assign({ eaten: {}, shop: {}, day: 0, view: 'plan', swaps: {}, extras: {}, mydays: [], adds: {}, removed: {}, amt: {}, train: {}, trainAdj: {}, hidden: {}, shopRange: null, shopEdit: {} }, load());
+const state = Object.assign({ eaten: {}, shop: {}, day: 0, view: 'plan', swaps: {}, extras: {}, mydays: [], adds: {}, removed: {}, amt: {}, train: {}, trainAdj: {}, hidden: {}, shopRange: null, shopEdit: {}, logged: [] }, load());
 let open = null;
 
 // Cooked weights and dishes outlive any single plan, so they have their own key.
@@ -1757,6 +1757,7 @@ if (fixNames()) { save(); saveShared(); }
 // on the 19th semolina porridge with pancakes, then rice with liver. Added once; a day already holding them is left alone.
 (function eatenDec18to19() {
   const KEY = 'pitanie:eaten-2026-12-18-19';
+  if (!Object.keys(state.eaten).length) return; // a phone with empty memory must first load its data, see applyLog
   try { if (localStorage.getItem(KEY)) return; } catch (e) { return; }
   const P = n => (window.PRODUCTS || []).find(x => x.n === n);
   const names = ['Бургер домашний', 'Пиво безалкогольное Балтика 0', 'Синец вяленый', 'Каша манная на молоке', 'Блин тонкий классический', 'Сгущёнка цельная 8,5%', 'Рис', 'Печень и сердечки куриные', 'Кофе с молоком (латте, капучино), Spar', 'Сахар'];
@@ -1783,6 +1784,28 @@ if (fixNames()) { save(); saveShared(); }
   try { localStorage.setItem(KEY, '1'); } catch (e) { /* the day check above keeps a second run from doubling */ }
   save();
 })();
+
+// Food of past days the user told on the computer: PLAN.log, each entry goes into its day once.
+// Written entries are kept in state.logged, which is synced, so another phone or a fresh start never doubles them.
+// A phone with empty memory is skipped: sync restores its data only while nothing is marked as eaten.
+function applyLog() {
+  const todo = (PLAN.log || []).filter(x => !state.logged.includes(x.id));
+  if (!todo.length || !Object.keys(state.eaten).length) return;
+  for (const x of todo) {
+    const all = [...(state.mydays || []).map((day, j) => (day ? MY + j : -1)).filter(d => d >= 0), ...PLAN.days.map((day, d) => d)];
+    const d = all.find(n => ` ${dayAt(n).title}`.includes(` ${x.day}`));
+    if (d !== undefined) {
+      state.extras[d] = [...extrasOf(d), ...(x.extras || x.meals.flatMap(meal => meal.items))];
+    } else if (x.meals) {
+      state.mydays.push({ tab: x.tab, title: x.title, note: x.note, meals: x.meals });
+      const own = MY + state.mydays.length - 1;
+      x.meals.forEach((meal, m) => meal.items.forEach((it, i) => { state.eaten[idOf(own, m, i)] = it.a; }));
+    } else continue;
+    state.logged.push(x.id);
+  }
+  save();
+}
+applyLog();
 
 // Cooked weight the user named for a new dish (g of cooked from 100 g raw), set once; after that the weights tab is his.
 (function seedYield() {
